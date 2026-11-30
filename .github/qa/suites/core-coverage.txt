@@ -1,0 +1,2 @@
+# CoverageTestSuite, as run by etendo_core's own pipeline (pipelines/unittests/Jenkinsfile). DB-only, no Tomcat.
+org.openbravo.test.CoverageTestSuite

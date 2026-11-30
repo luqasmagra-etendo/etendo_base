@@ -1,7 +1,8 @@
 name: QA · Regression
 
 # Validates "main works": full DB-only regression (Etendo's StandaloneTestSuite), built once and
-# fanned out to ordered, time-balanced shards that restore the same DB snapshot.
+# fanned out to ordered, time-balanced shards that restore the same DB snapshot, plus the other
+# DB-only suites etendo_core's own pipeline runs (CoreTestSuite, com.etendoerp.*, CoverageTestSuite).
 # Runs on every push to main (rolling: each green run marks a releasable commit, see
 # .github/qa/last-green.sh), nightly, on demand, and from PRs labelled `qa:full` or graded high risk.
 
@@ -112,9 +113,43 @@ jobs:
           path: build/test-results/test/*.xml
           if-no-files-found: warn
 
+  core-extra:
+    # The other DB-only suites etendo_core's own pipeline runs after StandaloneTestSuite, each on its
+    # own runner from the same snapshot (Jenkins runs them one after another).
+    name: Core suite · ${{ matrix.suite }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [core-smf, core-etendoerp, core-coverage]
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: syspass, LANG: en_US.utf8 }  # English server messages
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/etendo-restore
+        with: { pg-container: "${{ job.services.postgres.id }}" }
+
+      - name: Run suite
+        env: { QA_GRADLE_ARGS: "-x compileJava" }
+        run: .github/qa/run-tests.sh .github/qa/suites/${{ matrix.suite }}.txt || true   # gated in report job
+
+      - name: Upload suite results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-shard-${{ matrix.suite }}
+          path: build/test-results/test/*.xml
+          if-no-files-found: warn
+
   report:
     name: Aggregate report + AI triage
-    needs: [build, shard]
+    needs: [build, shard, core-extra]
     if: always() && needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -1,0 +1,2 @@
+# com.etendoerp.* tests, as run by etendo_core's own pipeline (pipelines/unittests/Jenkinsfile). DB-only, no Tomcat.
+com.etendoerp.*
