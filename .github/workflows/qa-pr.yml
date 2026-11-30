@@ -27,7 +27,7 @@ jobs:
     outputs:
       level: ${{ steps.grade.outputs.level }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
       - name: Grade
         id: grade
@@ -38,7 +38,7 @@ jobs:
       - name: Label
         if: github.event_name == 'pull_request'
         continue-on-error: true   # fork PRs get a read-only token
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         env:
           LEVEL: ${{ steps.grade.outputs.level }}
         with:
@@ -64,7 +64,7 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
 
       - uses: ./.github/actions/etendo-env
@@ -116,7 +116,7 @@ jobs:
       - name: Sticky PR comment
         if: always() && github.event_name == 'pull_request'
         continue-on-error: true   # fork PRs get a read-only token
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             const fs = require('fs');
@@ -134,7 +134,7 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: qa-pr-results
           path: |

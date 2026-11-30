@@ -1,5 +1,5 @@
 {
-  "_comment": "Minimum test counts per suite, measured on a clean install (regression: 2026-11-30, with the extra DB-only core suites). The gate fails below them, so a suite cannot get faster by losing tests. Raise them when tests are added.",
+  "_comment": "Minimum test counts per suite, measured on a clean install (regression: 2026-11-30, with the extra core suites incl. WebserviceTestSuite). The gate fails below them, so a suite cannot get faster by losing tests. Raise them when tests are added.",
   "smoke": 154,
-  "regression": 7422
+  "regression": 7619
 }

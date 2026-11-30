@@ -105,18 +105,22 @@ It stays as an open capability target, and the answer is not hard-coded into the
 changing the grader. That is how a grader bug was found: the grader demanded fully-qualified
 test names, which made the first run score 0/5.
 
-## Validated on GitHub Actions (2026-11-24, fork luqasmagra-etendo/etendo_base)
+## Validated on GitHub Actions (2026-11-24 and 2026-11-30, fork luqasmagra-etendo/etendo_base)
 
 | Run | Result |
 |---|---|
-| Regression on push to main | green: 4788 tests, build 5m53s + 4 shards 4m28s–5m49s, ~12 min total |
+| Regression on push to main (11-30, run 46435960846) | green: 7619 tests, 0 failed, 4 quarantined: the five core suites Jenkins runs (all but Sonar). Build 6m13s + 4 Standalone shards and the Core, com.etendoerp.*, Coverage and Webservice (Tomcat) jobs in parallel, 12m41s total |
+| Regression on push to main (11-24, Standalone only) | green: 4788 tests, build 5m53s + 4 shards 4m28s–5m49s, ~12 min total |
 | PR, docs-only change | `risk:low`, smoke green (154 tests, ~7 min), sticky comment |
 | PR, Tomcat-bound test added to smoke | `risk:medium`, smoke red; AI triage: `needs_server`, caused by the change, high confidence ($0.17) |
 | Canary (manual) | injected bug turned the gate red; AI blamed the change and explained the off-by-one ($0.10) |
 
 Issues found by those runs and fixed: the shard archive lacked `WebContent` (test mocks read
 `source.path/WebContent`; Jasper tests failed); newer npm blocks the Claude Code postinstall unless
-allowed; `triage.sh` hid the Claude Code error; the canary passed when the AI produced no verdict.
+allowed; `triage.sh` hid the Claude Code error; the canary passed when the AI produced no verdict;
+`etendo_base` does not ship `config/provider-config.xml` (etendo_core does), so `/ws/dal` answered
+HTTP 500 "No registration for name dal" and 18 of the 197 WebserviceTestSuite tests failed: the
+regression build now writes that file (the `dal` bean) before `install`.
 
 ## Local use
 

@@ -46,7 +46,7 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/etendo-env
         with:
           github-user: ${{ secrets.ETENDO_GITHUB_USER }}
@@ -93,7 +93,7 @@ jobs:
               --exclude='./${env.CATALINA_HOME}' --exclude=./build/test-results --exclude=./build/reports \
               -cf - . | zstd -T0 -3 -o "$RUNNER_TEMP/workspace.tar.zst"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: etendo-build
           path: |
@@ -116,7 +116,7 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/etendo-restore
         with: { pg-container: "${{ job.services.postgres.id }}" }
 
@@ -126,7 +126,7 @@ jobs:
 
       - name: Upload shard results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: results-shard-${{ matrix.shard }}
           path: build/test-results/test/*.xml
@@ -150,7 +150,7 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/etendo-restore
         with: { pg-container: "${{ job.services.postgres.id }}" }
 
@@ -160,7 +160,7 @@ jobs:
 
       - name: Upload suite results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: results-shard-${{ matrix.suite }}
           path: build/test-results/test/*.xml
@@ -180,7 +180,7 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/etendo-restore
         with: { pg-container: "${{ job.services.postgres.id }}" }
 
@@ -206,7 +206,7 @@ jobs:
 
       - name: Upload suite results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: results-shard-core-webservice
           path: build/test-results/test/*.xml
@@ -214,7 +214,7 @@ jobs:
 
       - name: Upload Tomcat logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tomcat-logs
           path: tomcat/logs/
@@ -229,8 +229,8 @@ jobs:
     env:
       HAS_AI: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with: { pattern: results-shard-*, path: build/shards }
 
       - name: Aggregate (quarantine- and floor-aware)
@@ -243,7 +243,7 @@ jobs:
 
       - name: Fetch Etendo sources for triage
         if: env.FAILED != '0' && env.HAS_AI == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with: { name: etendo-build, path: "${{ runner.temp }}/etendo-build" }
 
       - name: AI triage
@@ -279,7 +279,7 @@ jobs:
 
       - name: Upload report (includes refreshed timings.json)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: qa-regression-report
           path: build/qa/
