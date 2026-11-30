@@ -64,6 +64,18 @@ jobs:
         run: |
           yes Y | ./gradlew expandCore --console=plain
           ./gradlew setup --console=plain < /dev/null
+          # etendo_base (expandCore) doesn't ship config/provider-config.xml; etendo_core does.
+          # Without it /ws/dal answers 500 "No registration for name dal" (WebserviceTestSuite).
+          cat > config/provider-config.xml <<'EOF'
+          <?xml version="1.0" encoding="UTF-8" ?>
+          <provider>
+              <bean>
+                  <name>dal</name>
+                  <class>org.openbravo.service.rest.DalWebService</class>
+                  <singleton>true</singleton>
+              </bean>
+          </provider>
+          EOF
           ./gradlew install --console=plain < /dev/null
 
       - name: Plan shards
