@@ -175,6 +175,7 @@ jobs:
       - name: Start Tomcat and wait for the webapp
         env:
           CATALINA_HOME: ${{ github.workspace }}/tomcat
+          CATALINA_BASE: ${{ github.workspace }}/tomcat   # log4j2-web.xml writes openbravo.log to ${env:CATALINA_BASE}/logs
           CATALINA_OPTS: >-
             -Xmx2g -Djava.awt.headless=true -Dfile.encoding=UTF-8
             --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED
