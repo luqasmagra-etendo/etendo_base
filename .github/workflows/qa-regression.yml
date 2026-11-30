@@ -199,6 +199,14 @@ jobs:
           path: build/test-results/test/*.xml
           if-no-files-found: warn
 
+      - name: Show Tomcat logs (server-side causes of HTTP 500s)
+        if: always()
+        run: |
+          for f in tomcat/logs/*; do
+            [ -s "$f" ] || continue
+            echo "::group::$f"; grep -n -B2 -A25 -E 'ERROR|Exception|Caused by' "$f" | tail -n 400 || true; echo "::endgroup::"
+          done
+
       - name: Upload Tomcat logs
         if: always()
         uses: actions/upload-artifact@v4
