@@ -27,10 +27,10 @@ flowchart LR
 |---|---|---|---|---|
 | Risk | `qa-pr.yml` · `risk` | every PR event, drafts included | `risk.py`: fixed rules over the diff → `risk:low/medium/high` label | high forces Tier 2 |
 | 1 · PR | `qa-pr.yml` · `smoke` | PR ready for review (not drafts) | `expandCore` → `install` on Postgres 16 → `suites/smoke.txt` (DAL + security, DB-only) | blocks the PR |
-| 2 · Regression | `qa-regression.yml` | every push to main, nightly, manual, PR label `qa:full` or high risk | Etendo's `StandaloneTestSuite` (344 classes, ~4.8k tests) split into ordered, time-balanced shards, plus `CoreTestSuite`, `com.etendoerp.*` and `CoverageTestSuite` on parallel runners (`suites/core-*.txt`) | issue + red run; green runs mark releasable commits |
+| 2 · Regression | `qa-regression.yml` | every push to main, nightly, manual, PR label `qa:full` or high risk | Etendo's `StandaloneTestSuite` (344 classes, ~4.8k tests) split into ordered, time-balanced shards, plus `CoreTestSuite`, `com.etendoerp.*`, `CoverageTestSuite` and `WebserviceTestSuite` (against a running Tomcat) on parallel runners (`suites/core-*.txt`) | issue + red run; green runs mark releasable commits |
 | Canary | `qa-canary.yml` | weekly, manual | injects a known bug; CI must go red and the AI must blame the change | issue if the pipeline went blind |
 | AI evals | `qa-ai-evals.yml` | PRs touching `.github/qa/ai/**` | triage agent against cases with known answers, k trials | pass rate ≥ 80% |
-| 3 · Integration | *(roadmap)* | — | `WebserviceTestSuite` (39 classes, needs Tomcat) | — |
+| 3 · Integration | folded into Tier 2 | — | `WebserviceTestSuite` (39 classes, needs Tomcat) runs in the regression's `core-webservice` job | — |
 
 ## Principles (and where they come from)
 

@@ -1,0 +1,3 @@
+# WebserviceTestSuite, as run by etendo_core's own pipeline (pipelines/unittests/Jenkinsfile).
+# Needs a running Tomcat with the webapp deployed (see the core-webservice job).
+org.openbravo.test.WebserviceTestSuite

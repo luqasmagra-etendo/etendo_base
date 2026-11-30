@@ -2,7 +2,8 @@ name: QA · Regression
 
 # Validates "main works": full DB-only regression (Etendo's StandaloneTestSuite), built once and
 # fanned out to ordered, time-balanced shards that restore the same DB snapshot, plus the other
-# DB-only suites etendo_core's own pipeline runs (CoreTestSuite, com.etendoerp.*, CoverageTestSuite).
+# DB-only suites etendo_core's own pipeline runs (CoreTestSuite, com.etendoerp.*, CoverageTestSuite)
+# and WebserviceTestSuite against a running Tomcat.
 # Runs on every push to main (rolling: each green run marks a releasable commit, see
 # .github/qa/last-green.sh), nightly, on demand, and from PRs labelled `qa:full` or graded high risk.
 
@@ -53,7 +54,13 @@ jobs:
           nexus-user: ${{ secrets.ETENDO_NEXUS_USER }}
           nexus-password: ${{ secrets.ETENDO_NEXUS_PASSWORD }}
 
+      - name: Download Tomcat 9 (install deploys the webapp into CATALINA_HOME)
+        run: |
+          curl -fsSL https://archive.apache.org/dist/tomcat/tomcat-9/v9.0.98/bin/apache-tomcat-9.0.98.tar.gz | tar -xz
+          mv apache-tomcat-9.0.98 tomcat
+
       - name: Build Etendo (expandCore, setup, install)
+        env: { CATALINA_HOME: "${{ github.workspace }}/tomcat" }
         run: |
           yes Y | ./gradlew expandCore --console=plain
           ./gradlew setup --console=plain < /dev/null
@@ -147,9 +154,62 @@ jobs:
           path: build/test-results/test/*.xml
           if-no-files-found: warn
 
+  core-webservice:
+    # WebserviceTestSuite calls the running webapp at context.url (http://localhost:8080/etendo),
+    # as etendo_core's own pipeline does after starting Tomcat.
+    name: Core suite · webservice (Tomcat)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: syspass, LANG: en_US.utf8 }  # English server messages
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/etendo-restore
+        with: { pg-container: "${{ job.services.postgres.id }}" }
+
+      - name: Start Tomcat and wait for the webapp
+        env:
+          CATALINA_HOME: ${{ github.workspace }}/tomcat
+          CATALINA_OPTS: >-
+            -Xmx2g -Djava.awt.headless=true -Dfile.encoding=UTF-8
+            --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED
+        run: |
+          "$CATALINA_HOME/bin/catalina.sh" start
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/etendo/ || true)
+            case "$code" in 200|302) echo "webapp up (HTTP $code) after $((i * 5))s"; exit 0;; esac
+            sleep 5
+          done
+          echo "webapp did not answer in 5 min"; tail -n 200 "$CATALINA_HOME/logs/catalina.out"; exit 1
+
+      - name: Run suite
+        env: { QA_GRADLE_ARGS: "-x compileJava" }
+        run: .github/qa/run-tests.sh .github/qa/suites/core-webservice.txt || true   # gated in report job
+
+      - name: Upload suite results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-shard-core-webservice
+          path: build/test-results/test/*.xml
+          if-no-files-found: warn
+
+      - name: Upload Tomcat logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tomcat-logs
+          path: tomcat/logs/
+          if-no-files-found: ignore
+
   report:
     name: Aggregate report + AI triage
-    needs: [build, shard, core-extra]
+    needs: [build, shard, core-extra, core-webservice]
     if: always() && needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
