@@ -5,11 +5,24 @@ read from GitHub. Jira ticket: INT-7470.
 
 **Out of scope (not visible from outside Jenkins):** job configuration and triggers, the pod
 templates the pipelines inherit from (`jenkins-node-rx`, `jenkins-node-app`, `jenkins-ui-library`,
-`default`), and any job for `etendo_core` / `etendo_base`, which have no public Jenkinsfile.
+`default`).
 
-**Scope warning:** Etendo also runs Jenkins pipelines defined outside these public repositories,
-including jobs that run core tests. They are not covered here. The findings below describe the 9
-public files only, not Etendo's whole CI.
+**Scope warning:** Etendo also runs Jenkins pipelines defined outside the 9 repositories below.
+The findings in the first sections describe those 9 public files only, not Etendo's whole CI.
+
+## Core tests (`etendo_core`, added 2026-11-30)
+
+`etendo_core` keeps its own pipeline at `pipelines/unittests/Jenkinsfile` (public). It runs the
+core suites on every branch build and reports to the commit on GitHub:
+
+- Stages, in sequence: install from scratch (`install`, `update.database`, `smartbuild`), then
+  `WebserviceTestSuite`, `com.smf.test.CoreTestSuite`, `StandaloneTestSuite`, `com.etendoerp.*`
+  and `CoverageTestSuite`, then JaCoCo, SonarQube and a coverage gate against the base branch.
+- A failing suite marks the build UNSTABLE (`pipelines/unittests/utils/testRunner.groovy`) and
+  posts a failed commit status: the public commits show the contexts "Unit Tests with Postgres
+  Database" and "Unit Tests with Oracle Database". Results go to HTML reports, not `junit`.
+- It skips version hotfix branches and commits that only touch `pipelines/unittests/JenkinsfileOracle`.
+- Open question: whether these checks are required to merge (branch protection is not public).
 
 ## Where it runs
 
@@ -52,7 +65,7 @@ Walkthrough of `com.etendoerp.docker`, the reference pattern for the backend rep
 ## Cross-cutting findings
 
 1. **None of the 9 files publishes test results.** There is no `junit` step, so failures exist only in the console log. There is no history, no trends and no flaky detection.
-2. **None of the 9 files runs Etendo's core tests.** Backend repositories test only their own package. Core test jobs live outside the public repositories (see the scope warning above).
+2. **None of the 9 files runs Etendo's core tests.** Backend repositories test only their own package. The core suites run from `etendo_core`'s own pipeline (see "Core tests" above): in sequence, from a fresh install, with no `junit` and no failure diagnosis.
 3. **Everything is sequential and built from scratch.** There is no `parallel` in any of the 9 files. Five of them install Etendo end to end on every build, with no cache.
 4. **Copy-paste instead of a shared library.** The same blocks are repeated across repositories: `gradle.properties` generation, the Etendo build, the commit-status script (`build-update.sh` and a variant `update-status.sh`) and the HTML email.
 5. **Feedback is a commit status plus an email.** No PR comment and no failure diagnosis.
@@ -73,7 +86,7 @@ reproducibility check in `etendo_schema_forge` (an Etendo Go repository, cited o
 | Built from scratch every time | Build once + DB snapshot. In Jenkins: a shared image or snapshot of an installed Etendo reused by every module pipeline, which saves the most time |
 | No parallelism | Ordered, time-balanced shards (`plan-shards.py`); one pod per shard |
 | Invisible test results | `report.py` (summary, quarantine, flaky, test floor) + Jenkins `junit` |
-| Core tests absent from the public pipelines | Full regression, 4788 tests, that blocks the change |
+| Core suites run in sequence after a fresh install | Same `StandaloneTestSuite` (4788 tests) in ~12 min: build once + DB snapshot, 4 ordered shards |
 | Copy-paste | A Jenkins shared library for build, status and notification |
 | Poor feedback | PR comment with deterministic risk and AI triage |
 | Silent pipeline rot | Weekly canary (injected bug must be caught) |
