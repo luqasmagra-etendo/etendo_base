@@ -1,5 +1,5 @@
 name: Etendo restore
-description: Restore the prebuilt workspace and DB snapshot produced by the regression build job.
+description: Restore the prebuilt workspace and DB snapshot produced by the regression build job. Run etendo-env first (JDK, Gradle cache, gradle.properties).
 inputs:
   pg-container:
     description: Service container id (job.services.postgres.id)
@@ -7,15 +7,6 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-java@v5
-      with:
-        distribution: temurin
-        java-version: "17"
-
-    - name: Pin JVM locale (tests assert English texts)
-      shell: bash
-      run: echo "JAVA_TOOL_OPTIONS=-Duser.language=en -Duser.country=US" >> "$GITHUB_ENV"
-
     - uses: actions/download-artifact@v7
       with:
         name: etendo-build

@@ -89,7 +89,9 @@ jobs:
         run: |
           docker exec ${{ job.services.postgres.id }} pg_dump -U postgres -Fc etendo > "$RUNNER_TEMP/etendo.dump"
           # WebContent stays: test mocks resolve source.path + "/WebContent" (Jasper/report tests need it).
-          tar --exclude=./.git --exclude=./referencedata \
+          # gradle.properties stays out: it holds the GitHub token, and artifacts of a public repo are
+          # downloadable by any GitHub user. Each job writes its own from secrets (etendo-env).
+          tar --exclude=./.git --exclude=./referencedata --exclude=./gradle.properties \
               --exclude='./${env.CATALINA_HOME}' --exclude=./build/test-results --exclude=./build/reports \
               -cf - . | zstd -T0 -3 -o "$RUNNER_TEMP/workspace.tar.zst"
 
@@ -117,12 +119,21 @@ jobs:
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v5
+      - uses: ./.github/actions/etendo-env
+        with:
+          github-user: ${{ secrets.ETENDO_GITHUB_USER }}
+          github-token: ${{ secrets.ETENDO_GITHUB_TOKEN }}
+          nexus-user: ${{ secrets.ETENDO_NEXUS_USER }}
+          nexus-password: ${{ secrets.ETENDO_NEXUS_PASSWORD }}
       - uses: ./.github/actions/etendo-restore
         with: { pg-container: "${{ job.services.postgres.id }}" }
 
       - name: Run shard
         env: { QA_GRADLE_ARGS: "-x compileJava" }
-        run: .github/qa/run-tests.sh build/qa/shards/shard-${{ matrix.shard }}.txt || true   # gated in report job
+        run: |
+          .github/qa/run-tests.sh build/qa/shards/shard-${{ matrix.shard }}.txt || true   # test failures are gated in the report job
+          # A Gradle failure before any test ran (e.g. dependency download) must not pass as green.
+          ls build/test-results/test/*.xml > /dev/null 2>&1 || { echo "::error::No test results: Gradle failed before running the tests (see the log above)"; exit 1; }
 
       - name: Upload shard results
         if: always()
@@ -151,12 +162,21 @@ jobs:
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v5
+      - uses: ./.github/actions/etendo-env
+        with:
+          github-user: ${{ secrets.ETENDO_GITHUB_USER }}
+          github-token: ${{ secrets.ETENDO_GITHUB_TOKEN }}
+          nexus-user: ${{ secrets.ETENDO_NEXUS_USER }}
+          nexus-password: ${{ secrets.ETENDO_NEXUS_PASSWORD }}
       - uses: ./.github/actions/etendo-restore
         with: { pg-container: "${{ job.services.postgres.id }}" }
 
       - name: Run suite
         env: { QA_GRADLE_ARGS: "-x compileJava" }
-        run: .github/qa/run-tests.sh .github/qa/suites/${{ matrix.suite }}.txt || true   # gated in report job
+        run: |
+          .github/qa/run-tests.sh .github/qa/suites/${{ matrix.suite }}.txt || true   # test failures are gated in the report job
+          # A Gradle failure before any test ran (e.g. dependency download) must not pass as green.
+          ls build/test-results/test/*.xml > /dev/null 2>&1 || { echo "::error::No test results: Gradle failed before running the tests (see the log above)"; exit 1; }
 
       - name: Upload suite results
         if: always()
@@ -181,6 +201,12 @@ jobs:
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v5
+      - uses: ./.github/actions/etendo-env
+        with:
+          github-user: ${{ secrets.ETENDO_GITHUB_USER }}
+          github-token: ${{ secrets.ETENDO_GITHUB_TOKEN }}
+          nexus-user: ${{ secrets.ETENDO_NEXUS_USER }}
+          nexus-password: ${{ secrets.ETENDO_NEXUS_PASSWORD }}
       - uses: ./.github/actions/etendo-restore
         with: { pg-container: "${{ job.services.postgres.id }}" }
 
@@ -202,7 +228,10 @@ jobs:
 
       - name: Run suite
         env: { QA_GRADLE_ARGS: "-x compileJava" }
-        run: .github/qa/run-tests.sh .github/qa/suites/core-webservice.txt || true   # gated in report job
+        run: |
+          .github/qa/run-tests.sh .github/qa/suites/core-webservice.txt || true   # test failures are gated in the report job
+          # A Gradle failure before any test ran (e.g. dependency download) must not pass as green.
+          ls build/test-results/test/*.xml > /dev/null 2>&1 || { echo "::error::No test results: Gradle failed before running the tests (see the log above)"; exit 1; }
 
       - name: Upload suite results
         if: always()
